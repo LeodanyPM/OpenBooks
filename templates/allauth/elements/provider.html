@@ -1,0 +1,10 @@
+{% load allauth %}
+<div>
+    <form method="post" action="{{ attrs.href }}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline-secondary w-100 auth-provider-btn">
+            {% if attrs.provider_id == "google" %}<i class="fab fa-google me-2"></i>{% endif %}
+            {{ attrs.name }}
+        </button>
+    </form>
+</div>

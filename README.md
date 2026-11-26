@@ -197,7 +197,7 @@ Only the main files created for the application's functionality are listed below
 
 * **`models.py`** — Custom user model and role-related logic.
 * **`forms.py`** — Registration and user-management forms.
-* **`views.py`** — Registration and profile views.
+* **`views.py`** — Profile view.
 * **`urls.py`** — Authentication and profile routes.
 * **`admin.py`** — Django administration configuration for the custom user.
 
@@ -245,7 +245,7 @@ Contains uploaded book files and generated covers used by the application.
 * JavaScript
 * HTML/CSS
 * Bootstrap
-* SQLite
+* PostgreSQL (Docker)
 * Pillow
 * `epub.js`
 

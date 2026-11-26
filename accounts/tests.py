@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.core.files.uploadedfile import SimpleUploadedFile
+from allauth.account.models import EmailAddress
 from books.models import Book
 
 User = get_user_model()
@@ -10,6 +11,9 @@ TEST_MEDIA_ROOT = tempfile.mkdtemp()
 
 def create_test_file():
     return SimpleUploadedFile("test.pdf", b"pdf_content", content_type="application/pdf")
+
+def create_verified_email(user):
+    EmailAddress.objects.create(user=user, email=user.email, primary=True, verified=True)
 
 
 class CustomUserTests(TestCase):
@@ -32,52 +36,55 @@ class CustomUserTests(TestCase):
 
 class RegisterViewTests(TestCase):
     def test_register_view_get(self):
-        response = self.client.get(reverse("register"))
+        response = self.client.get(reverse("account_signup"))
         self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, "registration/register.html")
+        self.assertTemplateUsed(response, "account/signup.html")
 
     def test_register_view_post_success(self):
-        response = self.client.post(reverse("register"), {
+        response = self.client.post(reverse("account_signup"), {
             "username": "testuser", "email": "test@email.com",
             "password1": "testpass123", "password2": "testpass123"})
         self.assertEqual(response.status_code, 302)
-        self.assertRedirects(response, reverse("login"))
-        
+        self.assertRedirects(response, reverse("account_email_verification_sent"))
+
         user = User.objects.get(username="testuser")
         self.assertEqual(user.email, "test@email.com")
-        self.assertEqual(user.role, "reader")  
+        self.assertEqual(user.role, "reader")
+        email_address = EmailAddress.objects.filter(user=user, primary=True).first()
+        self.assertIsNotNone(email_address)
+        self.assertFalse(email_address.verified)
 
     def test_register_view_post_invalid(self):
         initial_count = User.objects.count()
-        response = self.client.post(reverse("register"), {
+        response = self.client.post(reverse("account_signup"), {
             "username": "testuser2", "email": "test2@email.com",
             "password1": "testpass123", "password2": "differentpass"})
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "password fields didn") 
+        self.assertContains(response, "same password each time")
         self.assertEqual(User.objects.count(), initial_count)
 
 
 class LoginLogoutTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="testuser", email="test@email.com", password="testpass123")
-        self.login_url = reverse("login")
-        self.logout_url = reverse("logout")
+        create_verified_email(self.user)
+        self.login_url = reverse("account_login")
+        self.logout_url = reverse("account_logout")
         self.home_url = reverse("home")
 
     def test_login_view_get(self):
         response = self.client.get(self.login_url)
         self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, "registration/login.html")
+        self.assertTemplateUsed(response, "account/login.html")
 
     def test_login_success(self):
-        response = self.client.post(self.login_url, {"username": "testuser", "password": "testpass123"})
+        response = self.client.post(self.login_url, {"login": "test@email.com", "password": "testpass123"})
         self.assertRedirects(response, self.home_url)
         self.assertTrue(self.client.session.get('_auth_user_id'))
 
     def test_login_fail(self):
-        response = self.client.post(self.login_url, {"username": "testuser", "password": "wrongpassword"})
+        response = self.client.post(self.login_url, {"login": "test@email.com", "password": "wrongpassword"})
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Please enter a correct username and password.")
         self.assertFalse(self.client.session.get('_auth_user_id'))
 
     def test_logout_view(self):

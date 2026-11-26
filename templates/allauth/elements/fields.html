@@ -1,0 +1,27 @@
+{% load form_tags %}
+{% for field in attrs.form %}
+    {% if field.name == "phone_number" or field.is_hidden %}
+        {{ field }}
+    {% elif field.field.widget.input_type == "checkbox" %}
+        <div class="mb-3 form-check">
+            {{ field|field_class:"form-check-input" }}
+            <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {% for error in field.errors %}
+                <div class="invalid-feedback d-block">{{ error }}</div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="mb-3">
+            <label class="form-label" for="{{ field.id_for_label }}">
+                {{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}
+            </label>
+            {{ field|field_class:"form-control" }}
+            {% if field.help_text %}
+                <div class="form-text">{{ field.help_text|safe }}</div>
+            {% endif %}
+            {% for error in field.errors %}
+                <div class="invalid-feedback d-block">{{ error }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+{% endfor %}

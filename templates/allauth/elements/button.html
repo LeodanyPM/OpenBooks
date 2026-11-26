@@ -1,0 +1,17 @@
+{% load allauth %}
+{% if attrs.href %}
+    <a href="{{ attrs.href }}"
+       class="btn {% if attrs.tags and 'outline' in attrs.tags %}btn-outline-primary{% elif attrs.tags and 'link' in attrs.tags %}btn-link{% else %}btn-primary{% endif %} w-100"
+       {% if attrs.id %}id="{{ attrs.id }}"{% endif %}>
+        {% slot %}{% endslot %}
+    </a>
+{% else %}
+    <button type="{% if attrs.type %}{{ attrs.type }}{% else %}submit{% endif %}"
+            class="btn {% if attrs.tags and 'outline' in attrs.tags %}btn-outline-primary{% elif attrs.tags and 'link' in attrs.tags %}btn-link{% else %}btn-primary{% endif %} w-100"
+            {% if attrs.form %}form="{{ attrs.form }}"{% endif %}
+            {% if attrs.id %}id="{{ attrs.id }}"{% endif %}
+            {% if attrs.name %}name="{{ attrs.name }}"{% endif %}
+            {% if attrs.value %}value="{{ attrs.value }}"{% endif %}>
+        {% slot %}{% endslot %}
+    </button>
+{% endif %}

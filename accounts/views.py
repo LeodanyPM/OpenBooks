@@ -1,16 +1,9 @@
-from django.urls import reverse_lazy
 from django.db.models import Avg
-from django.views.generic import TemplateView, CreateView
+from django.views.generic import TemplateView
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Case, When, IntegerField
 from books.models import Book
-from .forms import CustomUserCreationForm
 
-
-class SignupPageView(CreateView):
-    form_class = CustomUserCreationForm
-    success_url = reverse_lazy("login")
-    template_name = "registration/register.html"
 
 class ProfileView(LoginRequiredMixin, TemplateView):
     template_name = "registration/profile.html"
