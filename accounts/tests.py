@@ -1,5 +1,12 @@
+import re
 import tempfile
+from urllib.parse import urlparse
+
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.sites.models import Site
+from django.core import mail
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -14,6 +21,16 @@ def create_test_file():
 
 def create_verified_email(user):
     EmailAddress.objects.create(user=user, email=user.email, primary=True, verified=True)
+
+def ensure_site():
+    Site.objects.update_or_create(
+        id=settings.SITE_ID,
+        defaults={"domain": "testserver", "name": "OpenBooks"},
+    )
+
+def extract_path(body, pattern):
+    match = re.search(pattern, body)
+    return urlparse(match.group(0)).path if match else None
 
 
 class CustomUserTests(TestCase):
@@ -93,6 +110,96 @@ class LoginLogoutTests(TestCase):
         response = self.client.post(self.logout_url)
         self.assertRedirects(response, self.home_url)
         self.assertFalse(self.client.session.get('_auth_user_id'))
+
+
+class EmailVerificationTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        ensure_site()
+
+    def signup(self, email="verify@email.com", username="verifyuser"):
+        return self.client.post(reverse("account_signup"), {
+            "username": username,
+            "email": email,
+            "password1": "StrongPass!234",
+            "password2": "StrongPass!234",
+        })
+
+    def test_signup_sends_verification_email(self):
+        response = self.signup()
+        self.assertRedirects(response, reverse("account_email_verification_sent"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("verify@email.com", mail.outbox[0].to)
+        email_address = EmailAddress.objects.get(email="verify@email.com")
+        self.assertFalse(email_address.verified)
+        self.assertTrue(email_address.primary)
+
+    def test_unverified_user_cannot_login(self):
+        self.signup()
+        mail.outbox.clear()
+        response = self.client.post(reverse("account_login"), {
+            "login": "verify@email.com",
+            "password": "StrongPass!234",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_confirm_email_marks_address_verified(self):
+        self.signup()
+        confirm_path = extract_path(
+            mail.outbox[0].body,
+            r"https?://[^\s]*?/accounts/confirm-email/[^\s]+",
+        )
+        self.assertIsNotNone(confirm_path)
+        response = self.client.get(confirm_path)
+        self.assertEqual(response.status_code, 200)
+        response = self.client.post(confirm_path)
+        self.assertIn(response.status_code, (200, 302))
+        email_address = EmailAddress.objects.get(email="verify@email.com")
+        self.assertTrue(email_address.verified)
+
+
+class PasswordResetTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        ensure_site()
+        self.user = User.objects.create_user(
+            username="resetuser", email="reset@email.com", password="OldPass!234"
+        )
+        create_verified_email(self.user)
+
+    def request_reset(self):
+        return self.client.post(
+            reverse("account_reset_password"), {"email": self.user.email}
+        )
+
+    def test_password_reset_sends_email(self):
+        response = self.request_reset()
+        self.assertRedirects(response, reverse("account_reset_password_done"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn(self.user.email, mail.outbox[0].to)
+
+    def test_password_reset_changes_password(self):
+        self.request_reset()
+        reset_path = extract_path(
+            mail.outbox[0].body,
+            r"https?://[^\s]*?/accounts/password/reset/key/[^\s]+",
+        )
+        self.assertIsNotNone(reset_path)
+        response = self.client.get(reset_path, follow=True)
+        self.assertEqual(response.status_code, 200)
+        reset_form_path = response.request["PATH_INFO"]
+
+        new_password = "NewStrongPass!234"
+        response = self.client.post(reset_form_path, {
+            "password1": new_password,
+            "password2": new_password,
+        })
+        self.assertEqual(response.status_code, 302)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(new_password))
+        self.assertIn("_auth_user_id", self.client.session)
+
 
 @override_settings(MEDIA_ROOT=TEST_MEDIA_ROOT)
 class ProfileViewTests(TestCase):    

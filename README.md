@@ -109,6 +109,18 @@ Users receive notifications related to moderation activity, including decisions 
 
 The application supports searching by title and author. Book lists use Django pagination and JavaScript to load additional results without reloading the entire page.
 
+### Authentication and accounts
+
+Authentication is handled with **`django-allauth`**:
+
+* login is by **email**, while `username` remains the public display name;
+* signup keeps `username` and requires **email verification** before login;
+* password reset, password change, and “remember me” are supported;
+* Google sign-in is available when the credentials are configured in `.env`;
+* the old `django.contrib.auth.urls` routes were replaced by `allauth.urls` under `/accounts/`.
+
+The authentication templates live in `templates/account/` and `templates/allauth/`, with Bootstrap styling in `static/css/auth.css`.
+
 ---
 
 ## User Roles and Access
@@ -196,10 +208,12 @@ Only the main files created for the application's functionality are listed below
 ### `accounts/`
 
 * **`models.py`** — Custom user model and role-related logic.
-* **`forms.py`** — Registration and user-management forms.
+* **`forms.py`** — Forms for user management in the admin.
 * **`views.py`** — Profile view.
-* **`urls.py`** — Authentication and profile routes.
+* **`urls.py`** — Profile route; authentication routes come from `allauth.urls`.
 * **`admin.py`** — Django administration configuration for the custom user.
+* **`templatetags/form_tags.py`** — Template filter that adds Bootstrap classes to form widgets.
+* **`tests.py`** — Tests for the user model, registration, login/logout by email, email verification, and password reset.
 
 ### `books/`
 
@@ -262,12 +276,15 @@ The project includes Django tests covering the main rules of the application, in
 * rating constraints;
 * reports;
 * moderation behavior;
-* view access.
+* view access;
+* registration and email verification;
+* login/logout by email;
+* password reset.
 
 Run the tests with:
 
 ```
-python manage.py test
+docker compose exec web python manage.py test
 ```
 
 ---
@@ -281,47 +298,39 @@ git clone https://github.com/LeodanyPM/OpenBooks.git
 cd OpenBooks
 ```
 
-### 2. Create a virtual environment
+### 2. Configure the environment
 
-Linux/macOS:
+The project requires a `.env` file with at least `DJANGO_SECRET_KEY`. The repository includes a `.env` with development values and optional Google/email settings.
 
-```
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-Windows:
+### 3. Start the stack
 
 ```
-python -m venv .venv
-.venv\Scripts\activate
+docker compose up -d
 ```
 
-### 3. Install dependencies
-
-```
-pip install -r requirements.txt
-```
+The application is served at `http://localhost:8000`, and PostgreSQL runs in the `db` service.
 
 ### 4. Apply migrations
 
 ```
-python manage.py migrate
+docker compose exec web python manage.py migrate
 ```
 
-### 5. Create an administrative user
+### 5. Load the fixture (optional)
+
+To start from the provided clean data (users, email addresses, site, books, ratings, and reports):
 
 ```
-python manage.py createsuperuser
+docker compose exec web python manage.py loaddata data.json
 ```
 
-A staff user can access Django administration and is also treated as a reviewer by OpenBooks.
-
-### 6. Run the server
+### 6. Create an administrative user (optional)
 
 ```
-python manage.py runserver
+docker compose exec web python manage.py createsuperuser
 ```
+
+A staff user can access Django administration at `/admin_panel/` and is also treated as a reviewer by OpenBooks.
 
 ---
 
