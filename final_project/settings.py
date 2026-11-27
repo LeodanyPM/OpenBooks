@@ -65,6 +65,8 @@ AUTHENTICATION_BACKENDS = [  #oc
 
 # django-allauth  #oc
 ACCOUNT_LOGIN_METHODS = {"email"}  #oc
+ACCOUNT_MAX_EMAIL_ADDRESSES = 2  #oc
+ACCOUNT_ADAPTER = "accounts.adapters.AccountAdapter"  #oc
 ACCOUNT_SIGNUP_FIELDS = ["username*", "email*", "password1*", "password2*"]  #oc
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"  #oc
 ACCOUNT_EMAIL_CONFIRMATION_EXPIRE_DAYS = 3  #oc

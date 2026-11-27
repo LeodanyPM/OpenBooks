@@ -238,3 +238,128 @@ class ProfileViewTests(TestCase):
         self.assertIn("Public Book", public_titles)
         self.assertNotIn("Other Public Book", public_titles)
         self.assertIn("Pending Book", non_public_titles)
+
+
+class AccountSettingsTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        ensure_site()
+        self.user = User.objects.create_user(
+            username="accountuser", email="account@email.com", password="OldPass!234"
+        )
+        create_verified_email(self.user)
+        self.client.login(username="accountuser", password="OldPass!234")
+
+    def test_profile_shows_account_section(self):
+        response = self.client.get(reverse("profile"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="account-panel"')
+        self.assertContains(response, "Account details")
+        self.assertContains(response, "Change password")
+        self.assertContains(response, self.user.email)
+        self.assertContains(response, "Recovery email (optional)")
+
+    def test_update_account_details(self):
+        response = self.client.post(reverse("profile"), {
+            "action": "update_details",
+            "username": "renameduser",
+            "first_name": "Renamed",
+            "last_name": "User",
+        })
+        self.assertRedirects(
+            response, f"{reverse('profile')}#account", fetch_redirect_response=False
+        )
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "renameduser")
+        self.assertEqual(self.user.first_name, "Renamed")
+        self.assertEqual(self.user.last_name, "User")
+
+    def test_update_account_details_invalid_keeps_account_tab(self):
+        response = self.client.post(reverse("profile"), {
+            "action": "update_details",
+            "username": "",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["active_tab"], "account")
+        self.assertTrue(response.context["details_form"].errors)
+
+    def test_set_recovery_email_sends_verification(self):
+        mail.outbox.clear()
+        response = self.client.post(reverse("profile"), {
+            "action": "set_recovery_email",
+            "recovery_email": "second@email.com",
+        })
+        self.assertRedirects(
+            response, f"{reverse('profile')}#account", fetch_redirect_response=False
+        )
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.recovery_email, "second@email.com")
+        self.assertTrue(
+            EmailAddress.objects.filter(user=self.user, email="second@email.com").exists()
+        )
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("second@email.com", mail.outbox[0].to)
+
+    def test_recovery_form_hidden_when_recovery_email_set(self):
+        EmailAddress.objects.create(
+            user=self.user, email="second@email.com", verified=False, primary=False
+        )
+        self.user.recovery_email = "second@email.com"
+        self.user.save(update_fields=["recovery_email"])
+        response = self.client.get(reverse("profile"))
+        self.assertNotContains(response, "Recovery email (optional)")
+        self.assertContains(response, "second@email.com")
+
+    def test_change_password_keeps_session(self):
+        response = self.client.post(reverse("profile"), {
+            "action": "change_password",
+            "oldpassword": "OldPass!234",
+            "password1": "NewPass!234",
+            "password2": "NewPass!234",
+        })
+        self.assertRedirects(
+            response, f"{reverse('profile')}#account", fetch_redirect_response=False
+        )
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("NewPass!234"))
+        self.assertEqual(self.client.get(reverse("profile")).status_code, 200)
+
+    def test_make_email_primary_swaps_recovery_email(self):
+        secondary = EmailAddress.objects.create(
+            user=self.user, email="second@email.com", verified=True, primary=False
+        )
+        self.user.recovery_email = "second@email.com"
+        self.user.save(update_fields=["recovery_email"])
+        response = self.client.post(reverse("account_emails"), {
+            "email": "second@email.com",
+            "action_primary": "",
+        })
+        self.assertRedirects(
+            response, f"{reverse('profile')}#account", fetch_redirect_response=False
+        )
+        secondary.refresh_from_db()
+        self.user.refresh_from_db()
+        self.assertTrue(secondary.primary)
+        self.assertEqual(self.user.email, "second@email.com")
+        self.assertEqual(self.user.recovery_email, "account@email.com")
+
+    def test_remove_email_clears_recovery_email(self):
+        secondary = EmailAddress.objects.create(
+            user=self.user, email="remove@email.com", verified=False, primary=False
+        )
+        self.user.recovery_email = "remove@email.com"
+        self.user.save(update_fields=["recovery_email"])
+        response = self.client.post(reverse("account_emails"), {
+            "email": "remove@email.com",
+            "action_remove": "",
+        })
+        self.assertRedirects(
+            response, f"{reverse('profile')}#account", fetch_redirect_response=False
+        )
+        self.assertFalse(EmailAddress.objects.filter(pk=secondary.pk).exists())
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.recovery_email, "")
+
+    def test_navbar_does_not_link_change_password(self):
+        response = self.client.get(reverse("home"))
+        self.assertNotContains(response, reverse("account_change_password"))

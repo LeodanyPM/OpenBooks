@@ -1,5 +1,5 @@
 {% extends "_base.html" %}
-{% load static %}
+{% load static form_tags %}
 
 {% block title %}My Profile - OpenBook{% endblock %}
 
@@ -51,7 +51,7 @@
     <!-- tabs -->
     <ul class="nav nav-tabs mb-3" role="tablist">
         <li class="nav-item" role="presentation">
-            <button class="nav-link active" 
+            <button class="nav-link {% if active_tab == 'public' %}active{% endif %}" 
                     id="public-tab" 
                     data-bs-toggle="tab" 
                     data-bs-target="#public-panel"
@@ -62,7 +62,7 @@
             </button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link" 
+            <button class="nav-link {% if active_tab == 'nonpublic' %}active{% endif %}" 
                     id="nonpublic-tab" 
                     data-bs-toggle="tab" 
                     data-bs-target="#nonpublic-panel"
@@ -72,11 +72,21 @@
                 <span class="badge bg-secondary">{{ non_public_count }}</span>
             </button>
         </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link {% if active_tab == 'account' %}active{% endif %}" 
+                    id="account-tab" 
+                    data-bs-toggle="tab" 
+                    data-bs-target="#account-panel"
+                    type="button" 
+                    role="tab">
+                Account
+            </button>
+        </li>
     </ul>
     <!-- content tabs -->
     <div class="tab-content">
         <!-- tab 1 -->
-        <div class="tab-pane fade show active" id="public-panel" role="tabpanel">
+        <div class="tab-pane fade {% if active_tab == 'public' %}show active{% endif %}" id="public-panel" role="tabpanel">
             {% if public_books %}
                 <div class="row">
                     {% include "books/list_books.html" with books=public_books %}
@@ -89,7 +99,7 @@
             {% endif %}
         </div>
         <!-- tab2 -->
-        <div class="tab-pane fade" id="nonpublic-panel" role="tabpanel">
+        <div class="tab-pane fade {% if active_tab == 'nonpublic' %}show active{% endif %}" id="nonpublic-panel" role="tabpanel">
             {% if non_public_books %}
             <div class="table-responsive">
                 <table class="table table-hover align-middle">
@@ -143,6 +153,208 @@
                 </div>
             {% endif %}
         </div>
+        <!-- tab 3: account -->
+        <div class="tab-pane fade {% if active_tab == 'account' %}show active{% endif %}" id="account-panel" role="tabpanel">
+            <div class="row g-4">
+                <div class="col-lg-6">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <h5 class="card-title">Account details</h5>
+                            <p class="text-muted small">Update your display name and personal details.</p>
+                            <form method="post" action="{% url 'profile' %}" novalidate>
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="update_details">
+                                {% for field in details_form %}
+                                    <div class="mb-3">
+                                        <label class="form-label" for="{{ field.id_for_label }}">
+                                            {{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}
+                                        </label>
+                                        {{ field|field_class:"form-control" }}
+                                        {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
+                                        {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                                    </div>
+                                {% endfor %}
+                                {% for error in details_form.non_field_errors %}
+                                    <div class="alert alert-danger">{{ error }}</div>
+                                {% endfor %}
+                                <button type="submit" class="btn btn-primary">Save changes</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <h5 class="card-title">Email addresses</h5>
+                            <p class="text-muted small">Your primary email is used to sign in. The recovery email is an optional backup address.</p>
+                            {% if primary_email or has_recovery_email %}
+                                <ul class="list-group list-group-flush mb-3">
+                                    {% if primary_email %}
+                                        <li class="list-group-item px-0">
+                                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                                <div>
+                                                    <div class="fw-semibold">{{ primary_email.email }}</div>
+                                                    <div class="mt-1">
+                                                        {% if primary_email.verified %}
+                                                            <span class="badge bg-success">Verified</span>
+                                                        {% else %}
+                                                            <span class="badge bg-warning text-dark">Unverified</span>
+                                                        {% endif %}
+                                                        <span class="badge bg-primary">Primary</span>
+                                                    </div>
+                                                </div>
+                                                <div class="d-flex flex-wrap gap-2">
+                                                    {% if not primary_email.verified %}
+                                                        <form method="post" action="{% url 'account_emails' %}">
+                                                            {% csrf_token %}
+                                                            <input type="hidden" name="email" value="{{ primary_email.email }}">
+                                                            <button type="submit" name="action_send" class="btn btn-sm btn-outline-secondary">Re-send verification</button>
+                                                        </form>
+                                                    {% endif %}
+                                                    {% if has_recovery_email %}
+                                                        <form method="post" action="{% url 'account_emails' %}" data-confirm="Removing your primary email will make the other email your new primary. This cannot be undone. Continue?">
+                                                            {% csrf_token %}
+                                                            <input type="hidden" name="email" value="{{ primary_email.email }}">
+                                                            <button type="submit" name="action_remove" class="btn btn-sm btn-outline-danger">Remove</button>
+                                                        </form>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                        </li>
+                                    {% endif %}
+                                    {% if has_recovery_email %}
+                                        <li class="list-group-item px-0">
+                                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                                <div>
+                                                    <div class="fw-semibold">{{ recovery_email_address.email|default:request.user.recovery_email }}</div>
+                                                    <div class="mt-1">
+                                                        {% if recovery_email_address.verified %}
+                                                            <span class="badge bg-success">Verified</span>
+                                                        {% else %}
+                                                            <span class="badge bg-warning text-dark">Unverified</span>
+                                                        {% endif %}
+                                                    </div>
+                                                </div>
+                                                <div class="d-flex flex-wrap gap-2">
+                                                    {% if not recovery_email_address.verified %}
+                                                        {% if recovery_email_address %}
+                                                            <form method="post" action="{% url 'account_emails' %}">
+                                                                {% csrf_token %}
+                                                                <input type="hidden" name="email" value="{{ recovery_email_address.email }}">
+                                                                <button type="submit" name="action_send" class="btn btn-sm btn-outline-secondary">Re-send verification</button>
+                                                            </form>
+                                                        {% else %}
+                                                            <form method="post" action="{% url 'profile' %}">
+                                                                {% csrf_token %}
+                                                                <input type="hidden" name="action" value="set_recovery_email">
+                                                                <input type="hidden" name="recovery_email" value="{{ request.user.recovery_email }}">
+                                                                <button type="submit" class="btn btn-sm btn-outline-secondary">Re-send verification</button>
+                                                            </form>
+                                                        {% endif %}
+                                                    {% endif %}
+                                                    {% if recovery_email_address %}
+                                                        {% if recovery_email_address.verified %}
+                                                            <form method="post" action="{% url 'account_emails' %}">
+                                                                {% csrf_token %}
+                                                                <input type="hidden" name="email" value="{{ recovery_email_address.email }}">
+                                                                <button type="submit" name="action_primary" class="btn btn-sm btn-outline-primary">Make primary</button>
+                                                            </form>
+                                                        {% endif %}
+                                                        <form method="post" action="{% url 'account_emails' %}" data-confirm="Removing your recovery email will leave you without a backup address. This cannot be undone. Continue?">
+                                                            {% csrf_token %}
+                                                            <input type="hidden" name="email" value="{{ recovery_email_address.email }}">
+                                                            <button type="submit" name="action_remove" class="btn btn-sm btn-outline-danger">Remove</button>
+                                                        </form>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                        </li>
+                                    {% endif %}
+                                </ul>
+                            {% endif %}
+                            {% if not has_recovery_email %}
+                                <hr>
+                                <form method="post" action="{% url 'profile' %}" novalidate>
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="set_recovery_email">
+                                    <label class="form-label" for="{{ recovery_form.recovery_email.id_for_label }}">Recovery email (optional)</label>
+                                    <div class="input-group">
+                                        {{ recovery_form.recovery_email|field_class:"form-control" }}
+                                        <button type="submit" class="btn btn-outline-primary">Save</button>
+                                    </div>
+                                    {% for error in recovery_form.recovery_email.errors %}
+                                        <div class="invalid-feedback d-block">{{ error }}</div>
+                                    {% endfor %}
+                                </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-body">
+                            <h5 class="card-title">Change password</h5>
+                            <p class="text-muted small">Use a strong password you don't use anywhere else.</p>
+                            <form method="post" action="{% url 'profile' %}" autocomplete="off" novalidate>
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="change_password">
+                                <div class="row g-3">
+                                    {% for field in password_form %}
+                                        <div class="col-md-4">
+                                            <label class="form-label" for="{{ field.id_for_label }}">
+                                                {{ field.label }}
+                                            </label>
+                                            {{ field|field_class:"form-control" }}
+                                            {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
+                                            {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                                {% for error in password_form.non_field_errors %}
+                                    <div class="alert alert-danger mt-3">{{ error }}</div>
+                                {% endfor %}
+                                <button type="submit" class="btn btn-primary mt-3">Change password</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        function activateAccountTab() {
+            if (window.location.hash !== "#account") {
+                return;
+            }
+            var trigger = document.getElementById("account-tab");
+            if (trigger && window.bootstrap) {
+                new bootstrap.Tab(trigger).show();
+            }
+        }
+        activateAccountTab();
+        window.addEventListener("hashchange", activateAccountTab);
+
+        document.querySelectorAll("form[data-confirm]").forEach(function (form) {
+            form.addEventListener("submit", function (event) {
+                if (!window.confirm(form.dataset.confirm)) {
+                    event.preventDefault();
+                }
+            });
+        });
+
+        var oldPassword = document.getElementById("id_oldpassword");
+        if (oldPassword) {
+            oldPassword.value = "";
+            oldPassword.setAttribute("readonly", "readonly");
+            oldPassword.addEventListener("focus", function () {
+                oldPassword.removeAttribute("readonly");
+            }, { once: true });
+        }
+    });
+</script>
 {% endblock %}
