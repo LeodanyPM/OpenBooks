@@ -51,33 +51,33 @@
     <!-- tabs -->
     <ul class="nav nav-tabs mb-3" role="tablist">
         <li class="nav-item" role="presentation">
-            <button class="nav-link {% if active_tab == 'public' %}active{% endif %}" 
-                    id="public-tab" 
-                    data-bs-toggle="tab" 
+            <button class="nav-link {% if active_tab == 'public' %}active{% endif %}"
+                    id="public-tab"
+                    data-bs-toggle="tab"
                     data-bs-target="#public-panel"
-                    type="button" 
+                    type="button"
                     role="tab">
                 My Public Books
                 <span class="badge bg-secondary">{{ public_count }}</span>
             </button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link {% if active_tab == 'nonpublic' %}active{% endif %}" 
-                    id="nonpublic-tab" 
-                    data-bs-toggle="tab" 
+            <button class="nav-link {% if active_tab == 'nonpublic' %}active{% endif %}"
+                    id="nonpublic-tab"
+                    data-bs-toggle="tab"
                     data-bs-target="#nonpublic-panel"
-                    type="button" 
+                    type="button"
                     role="tab">
                 In Review
                 <span class="badge bg-secondary">{{ non_public_count }}</span>
             </button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link {% if active_tab == 'account' %}active{% endif %}" 
-                    id="account-tab" 
-                    data-bs-toggle="tab" 
+            <button class="nav-link {% if active_tab == 'account' %}active{% endif %}"
+                    id="account-tab"
+                    data-bs-toggle="tab"
                     data-bs-target="#account-panel"
-                    type="button" 
+                    type="button"
                     role="tab">
                 Account
             </button>

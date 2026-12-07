@@ -16,6 +16,10 @@ from books.models import Book
 from .forms import AccountDetailsForm, RecoveryEmailForm
 
 
+def account_email_redirect(request):
+    return redirect(f"{reverse('profile')}#account")
+
+
 class ProfileView(LoginRequiredMixin, TemplateView):
     template_name = "registration/profile.html"
 

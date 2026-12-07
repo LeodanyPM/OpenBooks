@@ -363,3 +363,9 @@ class AccountSettingsTests(TestCase):
     def test_navbar_does_not_link_change_password(self):
         response = self.client.get(reverse("home"))
         self.assertNotContains(response, reverse("account_change_password"))
+
+    def test_account_email_page_redirects_to_profile(self):
+        response = self.client.get(reverse("account_email"))
+        self.assertRedirects(
+            response, f"{reverse('profile')}#account", fetch_redirect_response=False
+        )
