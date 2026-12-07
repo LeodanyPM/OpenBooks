@@ -1,10 +1,9 @@
 from django.urls import path
-from .views import SignupPageView, ProfileView
+from .views import AccountEmailsView, ProfileView, account_email_redirect
 
 
 urlpatterns = [
-    path("register/", SignupPageView.as_view(), name="register"),
-    path("profile/", ProfileView.as_view(), name="profile"),    
+    path("profile/", ProfileView.as_view(), name="profile"),
+    path("email/", account_email_redirect, name="account_email"),
+    path("account/emails/", AccountEmailsView.as_view(), name="account_emails"),
 ]
-
-

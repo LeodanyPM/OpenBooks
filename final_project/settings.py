@@ -42,8 +42,13 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     "whitenoise.runserver_nostatic", #
     'django.contrib.staticfiles',
+    'django.contrib.sites',  #oc
     #3th
     "rest_framework",
+    "allauth",  #oc
+    "allauth.account",  #oc
+    "allauth.socialaccount",  #oc
+    "allauth.socialaccount.providers.google",  #oc
     #local
     'accounts.apps.AccountsConfig', #
     'home.apps.HomeConfig', #
@@ -51,6 +56,48 @@ INSTALLED_APPS = [
     'notifications.apps.NotificationsConfig', #
 ]
 AUTH_USER_MODEL = 'accounts.CustomUser' #
+SITE_ID = 1  #oc
+
+AUTHENTICATION_BACKENDS = [  #oc
+    "django.contrib.auth.backends.ModelBackend",  #oc
+    "allauth.account.auth_backends.AuthenticationBackend",  #oc
+]  #oc
+
+# django-allauth  #oc
+ACCOUNT_LOGIN_METHODS = {"email"}  #oc
+ACCOUNT_MAX_EMAIL_ADDRESSES = 2  #oc
+ACCOUNT_ADAPTER = "accounts.adapters.AccountAdapter"  #oc
+ACCOUNT_SIGNUP_FIELDS = ["username*", "email*", "password1*", "password2*"]  #oc
+ACCOUNT_EMAIL_VERIFICATION = "mandatory"  #oc
+ACCOUNT_EMAIL_CONFIRMATION_EXPIRE_DAYS = 3  #oc
+ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True  #oc
+ACCOUNT_LOGIN_ON_PASSWORD_RESET = True  #oc
+ACCOUNT_EMAIL_NOTIFICATIONS = True  #oc
+ACCOUNT_SESSION_REMEMBER = None  #oc
+ACCOUNT_UNIQUE_EMAIL = True  #oc
+ACCOUNT_PREVENT_ENUMERATION = True  #oc
+ACCOUNT_EMAIL_SUBJECT_PREFIX = "[OpenBooks] "  #oc
+ACCOUNT_DEFAULT_HTTP_PROTOCOL = env("DJANGO_ACCOUNT_DEFAULT_HTTP_PROTOCOL", default="http")  #oc
+ACCOUNT_SIGNUP_FORM_HONEYPOT_FIELD = "phone_number"  #oc
+
+SOCIALACCOUNT_AUTO_SIGNUP = True  #oc
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = True  #oc
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True  #oc
+SOCIALACCOUNT_QUERY_EMAIL = True  #oc
+SOCIALACCOUNT_STORE_TOKENS = False  #oc
+SOCIALACCOUNT_LOGIN_ON_GET = False  #oc
+SOCIALACCOUNT_PROVIDERS = {  #oc
+    "google": {  #oc
+        "APP": {  #oc
+            "client_id": env("GOOGLE_CLIENT_ID", default=""),  #oc
+            "secret": env("GOOGLE_CLIENT_SECRET", default=""),  #oc
+            "key": "",  #oc
+        },  #oc
+        "SCOPE": ["profile", "email"],  #oc
+        "AUTH_PARAMS": {"access_type": "online"},  #oc
+        "OAUTH_PKCE_ENABLED": True,  #oc
+    },  #oc
+}  #oc
 
 REST_FRAMEWORK = { #
     "DEFAULT_AUTHENTICATION_CLASSES": [
@@ -71,6 +118,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'allauth.account.middleware.AccountMiddleware',  #oc
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
@@ -158,6 +206,15 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+# Email  #oc
+EMAIL_BACKEND = env("DJANGO_EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")  #oc
+EMAIL_HOST = env("DJANGO_EMAIL_HOST", default="localhost")  #oc
+EMAIL_PORT = env.int("DJANGO_EMAIL_PORT", default=25)  #oc
+EMAIL_HOST_USER = env("DJANGO_EMAIL_HOST_USER", default="")  #oc
+EMAIL_HOST_PASSWORD = env("DJANGO_EMAIL_HOST_PASSWORD", default="")  #oc
+EMAIL_USE_TLS = env.bool("DJANGO_EMAIL_USE_TLS", default=False)  #oc
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="OpenBooks <no-reply@openbooks.local>")  #oc
 
 LOGIN_REDIRECT_URL = "home" #
 LOGOUT_REDIRECT_URL = "home" #

@@ -1,0 +1,42 @@
+{% extends "_base.html" %}
+{% load static %}
+
+{% block extra_css %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'css/auth.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="auth-shell">
+    <div class="auth-card">
+        <div class="auth-header">
+            <a href="{% url 'home' %}" class="auth-logo" aria-label="OpenBook home">
+                <i class="fas fa-book-open"></i>
+            </a>
+            <h1 class="auth-title">{% block auth_title %}{% endblock %}</h1>
+            <p class="auth-subtitle">{% block auth_subtitle %}{% endblock %}</p>
+        </div>
+        {% block auth_content %}{% endblock %}
+    </div>
+</section>
+{% endblock content %}
+
+{% block extra_js %}
+    {{ block.super }}
+    <script>
+        document.querySelectorAll('.auth-toggle-password').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var input = document.getElementById(button.dataset.target);
+                if (!input) {
+                    return;
+                }
+                var icon = button.querySelector('i');
+                var show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                icon.classList.toggle('fa-eye', !show);
+                icon.classList.toggle('fa-eye-slash', show);
+                button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+            });
+        });
+    </script>
+{% endblock extra_js %}

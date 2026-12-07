@@ -8,6 +8,7 @@ class CustomUser(AbstractUser):
         ('reviewer', 'Reviewer'),
     )
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='reader')
+    recovery_email = models.EmailField(blank=True, verbose_name="Recovery email")
 
     def __str__(self):
         return self.username
