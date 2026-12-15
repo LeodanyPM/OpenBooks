@@ -1,3 +1,8 @@
+"""django-allauth adapter for email management in accounts.
+
+Allows deleting the primary email only if the user keeps another
+address. Enabled with ACCOUNT_ADAPTER = "accounts.adapters.AccountAdapter".
+"""
 from allauth.account.adapter import DefaultAccountAdapter
 
 
