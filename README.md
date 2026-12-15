@@ -1,370 +1,427 @@
 # OpenBooks
 
-OpenBooks is a web platform for publishing and reading books. Users can submit books that can be legally shared, provide the corresponding license or rights information, and send them through a moderation workflow before publication.
+**A collaborative platform for publishing, discovering, and reading books legally.**
 
-The project was developed as the final project for **CS50's Web Programming with Python and JavaScript**.
+OpenBooks allows users to share public domain works, publications under Creative Commons licenses, and original works whose authors have the necessary distribution rights.
+
+The platform includes a moderated publishing system, online reading, book ratings, reports, and user account management. Its goal is to make culture more accessible while providing a space where readers and authors can participate in sharing literary works.
+
+> **Want to try OpenBooks?** The easiest way is to use GitHub Codespaces. The environment is configured to automatically install dependencies, set up the database, apply migrations, and load demonstration data. You do not need to install Python, PostgreSQL, or manually configure environment variables on your computer.
 
 ---
 
-## Distinctiveness and Complexity
+## Trying OpenBooks
 
-OpenBooks is different from the other projects in the course because it is not centered on a conventional CRUD application, social network, or store. It models a small publishing platform with several interconnected workflows: book submission, licensing information, moderation, public reading, ratings, reports, notifications, file handling, and access control.
+There are two ways to run the project. I recommend the first option if you simply want to explore its features.
 
-A submitted book is not immediately public. It starts as `PENDING` and must be reviewed before becoming available. Reviewers can approve or reject submissions, while users can report books that are already public. A reported book is removed from the public catalog until a reviewer resolves the report. This makes the application's behavior depend on the current state of each book and the permissions of the current user.
+### Option 1. GitHub Codespaces (recommended)
 
-OpenBooks also goes beyond simply storing uploaded files. PDF books can be read inside the application, EPUB books are rendered with `epub.js`, and Pillow is used to generate a placeholder cover when a book has no cover. Uploaded files are validated and handled according to the book's state and permissions.
+GitHub Codespaces allows you to run the project in a remote development environment based on the configuration included in the repository.
 
-The final architecture was the result of an important design decision during development. The project initially explored a more API-centered architecture, but that approach introduced unnecessary frontend complexity for the requirements of the application. The final version therefore uses Django as the core of the application, with server-rendered templates and JavaScript for specific interactive features.
+1. Open the [OpenBooks repository](https://github.com/LeodanyPM/OpenBooks).
+2. Click the **Code** button.
+3. Select the **Codespaces** tab.
+4. Click **Create codespace on main**.
+5. Wait for GitHub to prepare the environment and complete the initialization process.
 
-I deliberately kept **Django REST Framework** even though it is not strictly necessary for OpenBooks. I wanted to use the project to practice API development and to build something closer to the way I would approach a larger Django application outside the course. DRF is used selectively for ratings, reports, and moderation data rather than replacing Django's normal views and templates.
+You do not need to run installation commands or start the server manually. The development configuration prepares the environment, applies database migrations, loads demonstration data, and starts the application.
 
-Before developing the project, I studied **William S. Vincent's *Django for Professionals* and *Django for APIs***. That additional study influenced several implementation decisions, especially the use of class-based views, the custom user/authentication design, Django's generic views and ORM, and Django REST Framework. I intentionally used these techniques to expand beyond the material directly taught in CS50 Web and to make the project closer to real-world Django development rather than limiting it to the simplest course examples.
+Once the process is complete, open port **8000** from the VS Code **Ports** section. Select the option to open the application in your browser.
 
-The project does not try to maximize complexity. The goal was to choose more advanced tools when they provided a useful solution and to keep simpler Django patterns where they were more appropriate.
+The application will be available through the HTTPS URL provided by GitHub Codespaces.
+
+**What is configured automatically?**
+
+- Python container with the project's dependencies.
+- PostgreSQL service through Docker Compose.
+- Django database migrations.
+- Initial data included in `data.json`.
+- Django development server.
+- Port forwarding for accessing the application through your browser.
+
+The Codespaces configuration is defined in `.devcontainer/devcontainer.json`, while Docker Compose manages the application and database services.
+
+### Option 2. Local execution with Docker
+
+You can also run OpenBooks on your own computer.
+
+**Requirements:**
+
+- Git.
+- Docker Engine or Docker Desktop.
+- Docker Compose v2.
+
+You do not need to install Python or PostgreSQL directly on your system: both run inside containers.
+
+#### 1. Clone the repository
+
+```bash
+git clone https://github.com/LeodanyPM/OpenBooks.git
+cd OpenBooks
+```
+
+#### 2. Start the containers
+
+```bash
+docker compose up --build -d
+```
+
+Docker will build the Django image and start the application and PostgreSQL services.
+
+#### 3. Apply database migrations
+
+```bash
+docker compose exec web python manage.py migrate
+```
+
+#### 4. Load demonstration data
+
+```bash
+docker compose exec web python manage.py loaddata data.json
+```
+
+This step loads the initial records for users, books, email addresses, ratings, and other data needed to explore the platform.
+
+**Important:** Load the fixture when initializing a new database. You do not need to run this command every time you start the containers.
+
+#### 5. Access the application
+
+Open the following address in your browser:
+
+```text
+http://localhost:8000
+```
+
+#### Stopping the containers
+
+```bash
+docker compose down
+```
+
+This command stops the services but preserves the data stored in the PostgreSQL volume.
+
+If you also want to delete the database data and start from scratch:
+
+```bash
+docker compose down -v
+```
+
+This removes the PostgreSQL volume. You can load the demonstration data again by following the previous steps.
 
 ---
 
 ## Main Features
 
-### Book publication
+### Book Publishing
 
-Users can upload PDF and EPUB files. Each book contains information such as:
+Users can submit books for publication by providing information such as:
 
-* title and author;
-* description;
-* cover;
-* license type;
-* uploaded file;
-* publication status;
-* moderation information.
+- Title and author.
+- Description.
+- Cover image.
+- PDF or EPUB file.
+- License type.
+- Information about distribution rights.
 
-The application validates uploaded files and associates each book with its uploader.
+The application validates uploaded files and records the user responsible for each submission.
 
-### Licensing and rights
+### Licenses and Copyright
 
-Books are categorized according to how they may be shared:
+OpenBooks supports three main categories:
 
-* Public Domain;
-* Creative Commons;
-* Original Work.
+- **Public Domain:** works that can be freely shared.
+- **Creative Commons:** works distributed under a Creative Commons license.
+- **Original Works:** publications whose authors declare that they hold the necessary rights to share them.
 
-Different categories require different information. For example, Creative Commons books require license details, while original works require a declaration of rights.
+Each category has specific requirements to ensure that publications include the appropriate information about their distribution rights.
 
-### Moderation
+### Publication Moderation
 
-Books follow this general workflow:
+Books are not published immediately after submission. Instead, they go through a review process.
 
-```
-PENDING
-   |
-   +---- APPROVED ----> Public
-   |
-   +---- REJECTED
-```
+The general workflow is:
 
-Reviewers can approve or reject pending books. The application records the reviewer, review time, and reviewer comment.
-
-### Reports
-
-Users can report public books.
-
-When a report is created:
-
-```
-APPROVED
-    |
-    v
-REPORTED
-    |
-    v
-Reviewer decision
+```text
+        PENDING
+           |
+     +-----+-----+
+     |           |
+  APPROVED    REJECTED
+     |
+   Public
 ```
 
-The book is removed from the public catalog until the report is reviewed.
+Reviewers can approve or reject submissions and provide comments explaining their decisions.
 
-The `Report` model can represent multiple reports, but the current workflow allows only one active report at a time because a reported book immediately leaves the public catalog. This keeps the moderation process and frontend simple while leaving room for future features such as report history or multiple report types.
+Users can also report books that are already published. When a report is submitted, the book becomes unavailable to the public until a reviewer resolves the case.
+
+### Online Reading
+
+Readers can access books directly through the platform:
+
+- PDF files are displayed in the browser.
+- EPUB files are rendered using `epub.js`.
 
 ### Ratings
 
-A user can submit one rating per book. A rating consists of a score and a comment.
+Users can rate books and leave comments.
 
-The current version intentionally does not include rating editing or deletion. This keeps the feature focused and avoids introducing additional ownership and moderation workflows that are outside the scope of this version.
+The application allows one rating per user per book, and the database enforces this restriction.
 
-The database enforces the one-rating-per-user-per-book rule.
+The current version does not include rating editing or deletion.
 
-The model structure also leaves room for future functionality such as editing ratings, deleting ratings, or allowing authors to respond to comments.
+### Search and Navigation
 
-### Reading
+The platform allows users to search for books by title and author.
 
-Users can read books inside OpenBooks rather than only downloading them.
-
-* PDF files are displayed in the browser.
-* EPUB files are rendered using `epub.js`.
+Lists use Django pagination and progressive loading through JavaScript, avoiding the need to reload the entire page to retrieve additional results.
 
 ### Notifications
 
-Users receive notifications related to moderation activity, including decisions involving books and reports. Notifications can be marked as read and deleted by their owner.
+Users receive notifications related to moderation activity, including decisions about publications and reports.
 
-### Search and progressive loading
+They can view their notifications, mark them as read, and delete them.
 
-The application supports searching by title and author. Book lists use Django pagination and JavaScript to load additional results without reloading the entire page.
+### User Accounts and Authentication
 
-### Authentication and accounts
+Authentication is implemented using `django-allauth` and a custom user model.
 
-Authentication is handled with **`django-allauth`**:
+Features include:
 
-* login is by **email**, while `username` remains the public display name;
-* signup keeps `username` and requires **email verification** before login;
-* password reset, password change, and “remember me” are supported;
-* Google sign-in is available when the credentials are configured in `.env`;
-* the old `django.contrib.auth.urls` routes were replaced by `allauth.urls` under `/accounts/`.
-
-The authentication templates live in `templates/account/` and `templates/allauth/`, with Bootstrap styling in `static/css/auth.css`.
-
----
-
-## User Roles and Access
-
-OpenBooks uses a custom user model with reader and reviewer roles. Staff users are also treated as reviewers for moderation purposes.
-
-In general:
-
-* **Readers** can browse and read approved books, rate them, and report public books.
-* **Reviewers** can review submissions and reported books.
-* **Staff** users have access to Django administration and reviewer capabilities.
-
-Book visibility also depends on state. Approved books are public, while pending, rejected, or reported books are accessible only where the application's permissions allow it.
+- Email-based login.
+- A username independent of the email address, used as the public display name.
+- Registration with mandatory email verification.
+- Password recovery and password changes.
+- Management of email addresses associated with an account.
+- Recovery email address.
+- Google sign-in, when the required credentials are configured.
 
 ---
 
-## Architecture and Design Decisions
+## Roles and Permissions
 
-### Django as the application core
+OpenBooks primarily distinguishes between readers and reviewers.
 
-Django handles most of the application:
+| Role | Features |
+|---|---|
+| Reader | Explore and read books, submit ratings, report books, and submit publications. |
+| Reviewer | Review pending publications and resolve reports. |
+| Administrator | Access Django administration and perform review-related tasks. |
 
-* authentication;
-* authorization;
-* forms;
-* HTML rendering;
-* file handling;
-* book moderation;
-* reading access.
+Book visibility depends on its current status and the permissions of the user attempting to access it.
 
-This keeps the application relatively simple while still allowing JavaScript and API endpoints where they provide a clear benefit.
+---
 
-### Class-based views
+## Technologies Used
 
-The project uses Django class-based views for conventional list, detail, creation, and template-driven functionality. Function-based views are used where a sequence of actions is easier to express procedurally, especially in moderation workflows.
+| Technology | Purpose |
+|---|---|
+| Python 3.12 | Main backend programming language. |
+| Django 6 | Main application framework. |
+| Django REST Framework | API endpoints and operations requiring an API. |
+| django-allauth | Authentication, registration, and account management. |
+| PostgreSQL 17 | Relational database. |
+| JavaScript | Interactivity and asynchronous operations. |
+| HTML and CSS | Structure and presentation. |
+| Bootstrap | UI components and styling. |
+| Pillow | Image processing and cover generation. |
+| epub.js | EPUB book rendering. |
+| Docker | Application and database containers. |
+| GitHub Codespaces | Development environment and quick evaluation. |
 
-The use of class-based views was strongly influenced by my study of Vincent's Django books before and during the project.
+---
+
+## Architecture and Development Decisions
+
+### Django as the Core of the Application
+
+OpenBooks uses Django as the core of its architecture.
+
+The framework handles authentication, authorization, forms, template rendering, file management, permissions, and the main business logic.
+
+The interface uses server-rendered templates and JavaScript for features that benefit from asynchronous interactions.
+
+This approach keeps the architecture relatively simple without sacrificing an interactive user experience.
+
+### Class-Based Views
+
+Class-Based Views are used primarily for conventional operations such as lists, details, object creation, and template rendering.
+
+Function-Based Views are retained when a sequence of operations is clearer through a procedural structure, particularly in some moderation workflows.
 
 ### Django REST Framework
 
-DRF is used selectively for:
+DRF is used selectively for operations related to ratings, reports, and certain moderation data.
 
-* ratings;
-* reports;
-* reported-book data used by the moderation interface.
-
-It was deliberately included even though OpenBooks could have been implemented without it. This was both a technical and learning decision: I wanted practical experience integrating APIs into a Django application without turning the entire project into an API-driven frontend.
+Using Django REST Framework was not strictly necessary to develop OpenBooks. Its inclusion was a deliberate learning decision to practice API development and integrate this technology into a broader Django application.
 
 ### JavaScript
 
-JavaScript is used only where asynchronous interaction improves the application, including:
+JavaScript improves the user experience in features such as:
 
-* loading more books;
-* submitting ratings;
-* reporting books;
-* notifications;
-* moderation tabs;
-* conditional fields in the upload form.
+- Progressive book loading.
+- Rating submissions.
+- Reports.
+- Notifications.
+- Moderation tabs.
+- Conditional form fields.
 
-The rest of the application remains server-rendered by Django.
-
----
-
-## Design Decisions About the Data Model
-
-Some models intentionally support more possibilities than the current interface exposes.
-
-For example, the `Report` model can represent multiple reports for a book, while the current workflow allows only one active report at a time. The model therefore remains flexible without making the current moderation interface unnecessarily complicated.
-
-The same principle applies to ratings. The current interface provides one score and one comment per user and does not expose editing or deletion. However, the relationship between users, books, and ratings leaves room for those features in a future version.
-
-These decisions allowed the current frontend to remain manageable while keeping the underlying model extensible.
+The project does not use a SPA architecture: most of the interface is still rendered by Django.
 
 ---
 
-## File Structure
+## Demonstration Data
 
-Only the main files created for the application's functionality are listed below.
+The repository includes `data.json`, a Django fixture containing demonstration records.
 
-### `final_project/`
+Its purpose is to allow anyone to explore the main features without having to manually create all the required data.
 
-* **`settings.py`** — Django project configuration, installed applications, authentication, database, static and media files, and other project settings.
-* **`urls.py`** — Root URL configuration.
+It includes records for users, books, email addresses, ratings, reports, and other related objects.
 
-### `accounts/`
+Demonstration files are also included in `media/`, allowing books loaded into the database to be displayed correctly.
 
-* **`models.py`** — Custom user model and role-related logic.
-* **`forms.py`** — Forms for user management in the admin.
-* **`views.py`** — Profile view.
-* **`urls.py`** — Profile route; authentication routes come from `allauth.urls`.
-* **`admin.py`** — Django administration configuration for the custom user.
-* **`templatetags/form_tags.py`** — Template filter that adds Bootstrap classes to form widgets.
-* **`tests.py`** — Tests for the user model, registration, login/logout by email, email verification, and password reset.
-
-### `books/`
-
-* **`models.py`** — Book, rating, and report models, validation, status/license choices, access control, and database constraints.
-* **`views.py`** — Book listing, search, detail, upload, reading, ratings, reports, and moderation views, including the DRF endpoints.
-* **`serializers.py`** — DRF serializers for ratings, reports, and moderation data.
-* **`urls.py`** — Routes for the books application.
-* **`covers.py`** — Placeholder-cover generation using Pillow.
-* **`templatetags/book_tags.py`** — Custom template filter for displaying ratings as stars.
-* **`tests/`** — Tests for book models, validation, permissions, ratings, reports, and views.
-
-### `home/`
-
-* **`views.py`** — Home-page data and platform statistics.
-* **`urls.py`** — Home-page route.
-
-### `notifications/`
-
-* **`models.py`** — Notification model.
-* **`views.py`** — Notification listing, read-state management, and deletion.
-* **`urls.py`** — Notification routes.
-* **`admin.py`** — Django administration configuration.
-
-### `templates/`
-
-Contains the server-rendered HTML interface for the home page, authentication, profiles, books, moderation, reading, and notifications.
-
-### `static/`
-
-Contains the application's CSS and JavaScript. The main JavaScript files handle book-list loading, ratings and reports, upload-form behavior, notifications, and moderation.
-
-### `media/`
-
-Contains uploaded book files and generated covers used by the application.
+This data is exclusively for demonstration purposes and must not be used as real user information.
 
 ---
 
-## Technologies
+## Environment Variables and Configuration
 
-* Python
-* Django
-* Django REST Framework
-* JavaScript
-* HTML/CSS
-* Bootstrap
-* PostgreSQL (Docker)
-* Pillow
-* `epub.js`
+OpenBooks is designed to make evaluation as straightforward as possible. For this reason, the repository includes a `.env` file containing development and demonstration values.
+
+You do not need to create a `.env` file or manually enter the variables to run the project using the provided configuration.
+
+The main environment variables used are:
+
+| Variable | Description |
+|---|---|
+| `DJANGO_SECRET_KEY` | Secret key used by Django for cryptographic and security-related operations. |
+| `DJANGO_DEBUG` | Enables or disables debug mode. |
+| `DJANGO_SECURE_SSL_REDIRECT` | Controls HTTPS redirection. |
+| `DJANGO_SECURE_HSTS_SECONDS` | Duration of the HSTS policy. |
+| `DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS` | Includes subdomains in the HSTS policy. |
+| `DJANGO_SECURE_HSTS_PRELOAD` | Controls the HSTS preload option. |
+| `DJANGO_SESSION_COOKIE_SECURE` | Controls the Secure attribute of the session cookie. |
+| `DJANGO_CSRF_COOKIE_SECURE` | Controls the Secure attribute of the CSRF cookie. |
+| `GOOGLE_CLIENT_ID` | Google OAuth application identifier. |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth application secret. |
+| `DJANGO_EMAIL_BACKEND` | Backend used to send emails. |
+| `DEFAULT_FROM_EMAIL` | Default sender email address. |
+| `DJANGO_ACCOUNT_DEFAULT_HTTP_PROTOCOL` | Protocol used in account-related links. |
+
+SMTP configuration can also use the following variables:
+
+- `DJANGO_EMAIL_HOST`
+- `DJANGO_EMAIL_PORT`
+- `DJANGO_EMAIL_HOST_USER`
+- `DJANGO_EMAIL_HOST_PASSWORD`
+- `DJANGO_EMAIL_USE_TLS`
+
+Google Sign-In is optional. Enabling it requires valid OAuth credentials and the corresponding configuration in Google Cloud.
+
+By default, the email backend uses Django's console backend. This makes it possible to test email-related workflows during development without configuring an actual SMTP service.
+
+**Security note:** The values included in `.env` are intended exclusively for development and evaluation. They must not be reused in a production deployment. In particular, any key or credential published in a public repository must be considered known to third parties. A real deployment must use new secret keys, private credentials, and an appropriate security configuration.
 
 ---
 
-## Testing
+## Tests
 
-The project includes Django tests covering the main rules of the application, including:
+The project includes automated tests covering different application rules and behaviors.
 
-* book states and visibility;
-* user permissions;
-* license validation;
-* uploaded-file validation;
-* rating constraints;
-* reports;
-* moderation behavior;
-* view access;
-* registration and email verification;
-* login/logout by email;
-* password reset.
+Some of the areas covered include:
 
-Run the tests with:
+- Book statuses and visibility.
+- User permissions and access control.
+- License validation.
+- File validation.
+- Rating restrictions.
+- Reports and moderation.
+- View access.
+- Registration and email verification.
+- Email-based login and logout.
+- Password recovery and changes.
+- Account management.
 
-```
+To run the tests inside the container:
+
+```bash
 docker compose exec web python manage.py test
 ```
 
 ---
 
-## Installation and Setup
+## Project Structure
 
-### 1. Clone the repository
+The main structure is organized into Django applications with separate responsibilities.
 
-```
-git clone https://github.com/LeodanyPM/OpenBooks.git
-cd OpenBooks
-```
-
-### 2. Configure the environment
-
-The project requires a `.env` file with at least `DJANGO_SECRET_KEY`. The repository includes a `.env` with development values and optional Google/email settings.
-
-### 3. Start the stack
-
-```
-docker compose up -d
-```
-
-The application is served at `http://localhost:8000`, and PostgreSQL runs in the `db` service.
-
-### 4. Apply migrations
-
-```
-docker compose exec web python manage.py migrate
+```text
+OpenBooks/
+│
+├── accounts/          # Users, authentication, and profiles
+├── books/             # Books, ratings, reports, and moderation
+├── home/              # Homepage and statistics
+├── notifications/     # Notification system
+│
+├── final_project/     # Main Django configuration
+├── templates/         # HTML templates
+├── static/            # CSS and JavaScript
+├── media/             # Books, covers, and media files
+│
+├── .devcontainer/     # GitHub Codespaces configuration
+├── Dockerfile         # Application image
+├── docker-compose.yml # Docker services
+├── requirements.txt   # Python dependencies
+├── data.json          # Demonstration data
+└── manage.py
 ```
 
-### 5. Load the fixture (optional)
-
-To start from the provided clean data (users, email addresses, site, books, ratings, and reports):
-
-```
-docker compose exec web python manage.py loaddata data.json
-```
-
-### 6. Create an administrative user (optional)
-
-```
-docker compose exec web python manage.py createsuperuser
-```
-
-A staff user can access Django administration at `/admin_panel/` and is also treated as a reviewer by OpenBooks.
+Each application contains its own models, views, routes, and components related to its responsibilities.
 
 ---
 
-## External Learning and References
+## Project Background and Evolution
 
-The project was developed using CS50 Web as the primary course material, supplemented by independent study of:
+OpenBooks started as the final project for **CS50's Web Programming with Python and JavaScript**, offered by Harvard.
 
-* William S. Vincent, *Django for Professionals*
-* William S. Vincent, *Django for APIs*
+The original version was developed to meet the course requirements. However, development continued after the project was submitted.
 
-These books were particularly influential in my use of class-based views, custom authentication patterns, Django's ORM and generic views, and Django REST Framework.
+Subsequent improvements include an expanded account and authentication system, the integration of `django-allauth`, the use of PostgreSQL, and the addition of Docker and GitHub Codespaces to make the project easier to run and evaluate.
 
-I used this additional study to go beyond the techniques explicitly presented in the course and to make deliberate implementation choices based on broader Django development practices.
+Development was also supported by independent study of:
 
----
+- *Django for Professionals*, by William S. Vincent.
+- *Django for APIs*, by William S. Vincent.
 
-## Scope and Future Possibilities
+These resources particularly influenced decisions related to Class-Based Views, Django's ORM, authentication, and the use of Django REST Framework.
 
-The current version intentionally focuses on the core publishing, reading, rating, reporting, and moderation workflows.
-
-Features that could be added in future versions include:
-
-* editing or deleting ratings;
-* author replies to rating comments;
-* more detailed report histories;
-* multiple report types;
-* additional moderation functionality.
-
-The existing models were designed to leave room for these extensions without making the current version unnecessarily complex.
+The intention was not to introduce technologies simply to increase complexity, but to use them when they added value to the design and provided an opportunity to explore tools commonly used in Django web development.
 
 ---
 
-## Final Notes
+## Current Scope and Possible Improvements
 
-OpenBooks was developed iteratively. The architecture changed during development as I gained a better understanding of the complexity of a SPA-oriented approach. The final design therefore deliberately uses Django as the core, JavaScript for targeted interactivity, and Django REST Framework where an API provides a useful benefit.
+The current version focuses on the main workflows for publishing, reading, rating, reporting, moderating books, and managing accounts.
 
-The project reflects both the material learned in CS50 Web and additional Django study. The main objective was not to use as many technologies as possible, but to build a coherent application while making deliberate decisions about architecture, permissions, data modeling, and future extensibility.
+Possible future improvements include:
+
+- Editing and deleting ratings.
+- Allowing authors to reply to comments.
+- A more detailed report history.
+- Additional report categories.
+- New tools for reviewers.
+
+The current model structure leaves room for these features to be expanded without unnecessarily complicating the existing implementation.
+
+---
+
+## Deployment Notice
+
+OpenBooks is configured to facilitate demonstration and development. The included configuration is not intended to be a production-ready deployment.
+
+Before making the application publicly available, several aspects would need to be reviewed, including secret keys and credentials, DEBUG mode, permissions, HTTPS configuration, email services, allowed domains, and security policies.
+
+The purpose of this configuration is to allow anyone interested in the project to run it, explore its features, and review its implementation with as little effort as possible.
+
+---
+
+**Repository:** [github.com/LeodanyPM/OpenBooks](https://github.com/LeodanyPM/OpenBooks)
