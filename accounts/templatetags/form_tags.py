@@ -1,3 +1,8 @@
+"""Template filters to apply styles to accounts forms.
+
+`field_class` adds the given CSS classes and `is-invalid` if the field has
+errors. Loaded with `{% load form_tags %}` in templates.
+"""
 from django import template
 
 register = template.Library()
