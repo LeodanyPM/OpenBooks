@@ -1,12 +1,9 @@
 {
-  "name": "Django Dev",
+  "name": "OpenBooks",
   "dockerComposeFile": "../docker-compose.yml",
   "service": "web",
   "workspaceFolder": "/code",
-  "postCreateCommand": "python manage.py migrate",
-  "postAttachCommand": {
-    "server": "python manage.py runserver 0.0.0.0:8000"
-  },
+  "postCreateCommand": "python manage.py migrate && python manage.py loaddata data.json",
   "forwardPorts": [8000],
   "customizations": {
     "vscode": {
@@ -16,3 +13,4 @@
     }
   }
 }
+
